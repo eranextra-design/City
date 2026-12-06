@@ -1,0 +1,292 @@
+<title>סיור בעיר</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday toy: a walk through the city from the watch games
+   IDEA a glass cockpit floating over the sky city
+   PICTURE the live 3D city fills the whole screen
+   COLOUR the scene's own sky blue, white glass panels, deep ink #0d2238, orange #ff7a1a for the active choice
+   TYPE Rubik 700 + Rubik
+   LAYOUT canvas full screen; title and modes on top, hint and controls at the bottom; phone: same, modes wrap under the title */
+:root{color-scheme:light;--ink:#0d2238;--soft:#3d5471;--glass:rgba(255,255,255,.80);--edge:rgba(255,255,255,.7);--acc:#ff7a1a;--line:rgba(13,34,56,.16)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:#a9c1e2;color:var(--ink);font:16px/1.4 Rubik,"Segoe UI",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;direction:rtl}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--edge);border-radius:16px;box-shadow:0 2px 10px rgba(13,34,56,.12)}
+.top{position:fixed;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:flex-start;padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+.top>*{pointer-events:auto}
+.ttl{padding:10px 16px}
+h1{margin:0;font-size:24px;font-weight:700;line-height:1.05;letter-spacing:-.01em}
+.sub{margin:2px 0 0;font-size:13px;color:var(--soft)}
+.seg{display:flex;padding:4px;gap:4px}
+button{font:inherit;color:var(--ink);background:transparent;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-size:15px;font-weight:500;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+button:hover{background:rgba(13,34,56,.07)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+.bot{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+.bot>*{pointer-events:auto}
+#hint{position:fixed;top:calc(env(safe-area-inset-top,0px) + 96px);right:max(16px,env(safe-area-inset-right,0px));padding:9px 14px;font-size:14px;color:var(--soft);max-width:440px;pointer-events:none}
+#hint b{color:var(--ink);font-weight:500}
+.pad{display:flex;flex-direction:column;gap:8px;padding:6px}
+.pad button{min-width:56px;font-size:15px}
+.pad .on{background:var(--acc);color:#fff}
+.row{display:flex;gap:4px}
+#joy{width:132px;height:132px;border-radius:50%;position:relative;touch-action:none;flex:none}
+#knob{position:absolute;width:56px;height:56px;left:38px;top:38px;border-radius:50%;background:var(--ink);box-shadow:0 2px 8px rgba(13,34,56,.35)}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#4d7fd6,#b3c7e6 70%);z-index:5;padding:16px}
+#load .glass{padding:22px 24px;width:min(340px,100%)}
+#load h2{margin:0 0 4px;font-size:20px}
+.bar{height:10px;border-radius:6px;background:rgba(13,34,56,.12);overflow:hidden;margin:14px 0 8px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#lt{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+.pad .big{font-size:20px;min-height:52px}
+@media(max-width:600px){h1{font-size:20px}.seg{width:100%}.seg button{flex:1;padding:0 8px}#hint{font-size:13px;top:calc(env(safe-area-inset-top,0px) + 150px);left:max(16px,env(safe-area-inset-left,0px));max-width:none}#joy{width:116px;height:116px}#knob{left:30px;top:30px}}
+</style>
+
+<div id="load"><div class="glass"><h2>טוען את העיר</h2><div class="sub">187 חלקים מהמשחקים בשעון</div><div class="bar"><i id="lb"></i></div><div id="lt">מתחיל…</div></div></div>
+<canvas id="c" tabindex="0" aria-label="העיר בתלת ממד"></canvas>
+<div class="top">
+  <div class="glass ttl"><h1>סיור בעיר</h1><p class="sub">העיר של Lanes Run ו-Sky Lanes</p></div>
+  <div class="glass seg" role="group" aria-label="מצב">
+    <button id="m-orbit" aria-pressed="true">מבט על</button>
+    <button id="m-fly" aria-pressed="false">טיסה</button>
+    <button id="m-ride" aria-pressed="false">נסיעה בכביש</button>
+  </div>
+</div>
+<div class="glass" id="hint"></div>
+<div class="bot">
+  <div class="glass pad" id="ridePad" hidden>
+    <div class="row"><button id="rA" class="on">לולאה א</button><button id="rB">לולאה ב</button></div>
+    <div class="row"><button data-v="0">איטי</button><button data-v="1" class="on">רגיל</button><button data-v="2">מהיר</button></div>
+  </div>
+  <div class="glass pad" id="flyPad" hidden><button id="up" class="big" aria-label="למעלה">▲</button><button id="dn" class="big" aria-label="למטה">▼</button></div>
+  <div class="glass" id="joy" hidden><div id="knob"></div></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const touch = matchMedia('(pointer:coarse)').matches;
+const lb = $('#lb'), lt = $('#lt');
+const fail = e => { lt.textContent = 'לא הצלחתי לטעון את העיר: ' + (e && e.message ? e.message : e); lb.style.background = '#c0392b'; };
+if (!window.THREE) fail('ספריית התלת ממד לא נטענה');
+else start().catch(fail);
+
+async function start() {
+  const cv = $('#c');
+  const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+  let pr = Math.min(devicePixelRatio || 1, touch ? 1.75 : 2); R.setPixelRatio(pr);
+  R.outputEncoding = THREE.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(58, 1, 0.006, 90); cam.rotation.order = 'YXZ';
+  const size = () => { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+  addEventListener('resize', size); size();
+
+  lt.textContent = 'קורא את רשימת החלקים…';
+  const m = await (await fetch('city.json')).json();
+  const C3 = a => new THREE.Color(a[0], a[1], a[2]);
+  const HZ = C3(m.sky.horizon), ZN = C3(m.sky.zenith), AMB = C3(m.sky.amb);
+  scene.fog = new THREE.Fog(HZ, 9, 36);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(70, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { hz: { value: HZ }, zn: { value: ZN } },
+    vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader: 'uniform vec3 hz;uniform vec3 zn;varying vec3 vP;void main(){float t=smoothstep(0.0,0.55,normalize(vP).y);gl_FragColor=linearToOutputTexel(vec4(mix(hz,zn,t),1.0));}'
+  }));
+  sky.renderOrder = -1; scene.add(sky);
+  const seaC = m.sea && m.sea[0] ? C3(m.sea[0][0].slice(1)).lerp(C3(m.sea[0][1].slice(1)), .55) : new THREE.Color(.015, .2, .33);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshStandardMaterial({ color: seaC, roughness: .32, metalness: 0 }));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -0.002; sea.receiveShadow = true; scene.add(sea);
+  scene.add(new THREE.HemisphereLight(AMB, new THREE.Color(.10, .14, .2), 0.85));
+
+  // geometry: one compact file, numbers squeezed into whole numbers
+  const gz = 'DecompressionStream' in window, total = gz ? m.geoBytes : m.geoRawBytes, texN = m.materials.filter(d => d.tex).length;
+  let binGot = 0, texGot = 0;
+  const prog = () => {
+    const f = Math.min(1, binGot / total) * .7 + (texN ? texGot / texN : 1) * .3;
+    lb.style.width = (f * 100).toFixed(0) + '%';
+    lt.textContent = binGot < total ? 'צורות: ' + (binGot / 1e6).toFixed(1) + ' מתוך ' + (total / 1e6).toFixed(1) + ' מגה' : 'תמונות צבע: ' + texGot + ' מתוך ' + texN;
+  };
+  // the shapes come as text (base64), packed with gzip when the browser can unpack it
+  const res = await fetch(gz ? 'geo.json' : 'geo_raw.json');
+  if (!res.ok) throw new Error('geo ' + res.status);
+  const parts = [], rd = res.body.getReader();
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); binGot += value.length; prog(); }
+  binGot = total; prog();
+  const g64 = JSON.parse(await new Blob(parts).text()), s64 = atob(g64.b64gz || g64.b64);
+  let bytes = new Uint8Array(s64.length);
+  for (let i = 0; i < s64.length; i++) bytes[i] = s64.charCodeAt(i);
+  if (g64.b64gz) bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const buf = bytes.buffer;
+
+  const tl = new THREE.TextureLoader(), aniso = Math.min(4, R.capabilities.getMaxAnisotropy());
+  const texDone = () => { texGot++; prog(); if (texGot >= texN) hideLoad(); };
+  const mats = m.materials.map(d => {
+    const o = { color: C3(d.color || [.6, .6, .6]), roughness: Math.max(.45, d.rough ?? .8), metalness: 0, side: THREE.DoubleSide };   // חלק מהמשטחים פונים הפוך
+    if (d.tex) {
+      o.color = new THREE.Color(1, 1, 1);
+      o.map = tl.load(d.tex, texDone, undefined, texDone); o.map.encoding = THREE.sRGBEncoding; o.map.anisotropy = aniso;
+    }
+    // כביש וקווים: קצת קדימה בעומק, כדי שלא יהבהבו עם המשטח שמתחתיהם
+    if (/^asphalt/.test(d.name)) Object.assign(o, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    if (/^line/.test(d.name)) Object.assign(o, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    if (d.name === 'cloud') { o.transparent = true; o.opacity = .88; o.depthWrite = false; o.roughness = 1; }
+    return new THREE.MeshStandardMaterial(o);
+  });
+  const box = new THREE.Box3(), roadMeshes = [];
+  for (const r of m.meshes) {
+    const g = new THREE.BufferGeometry(), q = new Uint16Array(buf, r.op, r.nv * 3), p = new Float32Array(r.nv * 3);
+    for (let i = 0; i < r.nv * 3; i++) p[i] = r.pmin[i % 3] + q[i] / 65535 * r.psc[i % 3];
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buf, r.on, r.nv * 3), 3, true));
+    if (r.ou !== undefined) {
+      const u = new Uint16Array(buf, r.ou, r.nv * 2), f = new Float32Array(r.nv * 2);
+      for (let i = 0; i < r.nv * 2; i++) f[i] = r.umin[i % 2] + u[i] / 65535 * r.usc[i % 2];
+      g.setAttribute('uv', new THREE.BufferAttribute(f, 2));
+    }
+    g.setIndex(new THREE.BufferAttribute(r.i32 ? new Uint32Array(buf, r.oi, r.ni) : new Uint16Array(buf, r.oi, r.ni), 1));
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, mats[r.mat]), cloud = m.materials[r.mat].name === 'cloud';
+    mesh.castShadow = !cloud; mesh.receiveShadow = !cloud; scene.add(mesh);
+    if (!cloud) { g.computeBoundingBox(); box.union(g.boundingBox); }
+    if (/^(asphalt|line)/.test(m.materials[r.mat].name)) roadMeshes.push(mesh);
+  }
+  if (!texN) hideLoad();
+  setTimeout(hideLoad, 25000);
+
+  const ctr = box.getCenter(new THREE.Vector3()); ctr.y = .25;
+  const sun = new THREE.DirectionalLight(0xffffff, 1.05);
+  sun.position.set(m.sunDir[0], m.sunDir[1], m.sunDir[2]).multiplyScalar(7).add(ctr); sun.target.position.copy(ctr);
+  sun.castShadow = true; sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -3.8, right: 3.8, top: 3.8, bottom: -3.8, near: 1, far: 16 });
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.006; scene.add(sun, sun.target);
+
+  // roads for the ride mode: [x, y, z, width] along the middle of each loop
+  const roads = {};
+  for (const k in m.roads) {
+    const pts = m.roads[k].map(a => new THREE.Vector3(a[0], a[1], a[2])), L = [0];
+    for (let i = 1; i <= pts.length; i++) L.push(L[i - 1] + pts[i - 1].distanceTo(pts[i % pts.length]));
+    const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
+    for (const q of pts) {
+      ray.set(new THREE.Vector3(q.x, q.y + .12, q.z), DOWN); ray.far = .3;
+      const h = ray.intersectObjects(roadMeshes, false)[0];
+      if (h) q.y = h.point.y;
+    }
+    roads[k] = { pts, L, len: L[pts.length], w: m.roads[k].map(a => a[3]) };
+  }
+  const at = (rd, s) => {
+    s = ((s % rd.len) + rd.len) % rd.len;
+    let lo = 0, hi = rd.pts.length;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (rd.L[mid] <= s) lo = mid; else hi = mid; }
+    const t = (s - rd.L[lo]) / Math.max(1e-6, rd.L[lo + 1] - rd.L[lo]);
+    return { p: rd.pts[lo].clone().lerp(rd.pts[(lo + 1) % rd.pts.length], t), w: rd.w[lo] };
+  };
+
+  // controls
+  const st = { mode: 'orbit', az: .75, el: .5, rad: 6.4, idle: 0, yaw: 0, pitch: -.3, pos: new THREE.Vector3(), lookY: 0, lookP: 0, lookT: 0, road: 'A', s: 0, v: 1 };
+  const SPEEDS = [.09, .2, .42];
+  const keys = {}, joy = { x: 0, y: 0 }, vert = { up: 0, dn: 0 };
+  const HINT = {
+    orbit: touch ? '<b>גרירה</b> לסובב את העיר. <b>צביטה</b> להתקרב.' : '<b>גרירה</b> לסובב את העיר. <b>גלגלת</b> להתקרב.',
+    fly: touch ? '<b>העיגול</b> לטוס. <b>גרירה</b> להסתכל. <b>למעלה / למטה</b> לגובה.' : '<b>W A S D</b> או החצים לטוס. <b>גרירה</b> להסתכל. <b>רווח / Shift</b> למעלה ולמטה.',
+    ride: '<b>נוסעים</b> על הכביש של הלולאה. <b>גרירה</b> להסתכל לצדדים.'
+  };
+  const setMode = md => {
+    if (md === 'fly') {
+      const d = cam.getWorldDirection(new THREE.Vector3());
+      st.pos.copy(cam.position); st.yaw = Math.atan2(-d.x, -d.z); st.pitch = Math.asin(Math.max(-1, Math.min(1, d.y)));
+    }
+    if (md === 'orbit') st.idle = 0;
+    st.mode = md; cam.near = md === 'orbit' ? .03 : .006; cam.updateProjectionMatrix();
+    for (const k of ['orbit', 'fly', 'ride']) $('#m-' + k).setAttribute('aria-pressed', k === md);
+    $('#hint').innerHTML = HINT[md];
+    $('#ridePad').hidden = md !== 'ride'; $('#flyPad').hidden = !(md === 'fly' && touch); $('#joy').hidden = !(md === 'fly' && touch);
+  };
+  for (const k of ['orbit', 'fly', 'ride']) $('#m-' + k).onclick = () => setMode(k);
+  $('#rA').onclick = () => { st.road = 'A'; $('#rA').className = 'on'; $('#rB').className = ''; };
+  $('#rB').onclick = () => { st.road = 'B'; $('#rB').className = 'on'; $('#rA').className = ''; };
+  document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { st.v = +b.dataset.v; document.querySelectorAll('[data-v]').forEach(x => x.className = x === b ? 'on' : ''); });
+  const hold = (el, k) => {
+    el.addEventListener('pointerdown', e => { vert[k] = 1; el.setPointerCapture(e.pointerId); e.preventDefault(); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => vert[k] = 0);
+  };
+  hold($('#up'), 'up'); hold($('#dn'), 'dn');
+  const jEl = $('#joy'), knob = $('#knob');
+  const jMove = e => {
+    const b = jEl.getBoundingClientRect(), r = b.width / 2;
+    let x = (e.clientX - b.left - r) / (r * .7), y = (e.clientY - b.top - r) / (r * .7); const n = Math.hypot(x, y); if (n > 1) { x /= n; y /= n; }
+    joy.x = x; joy.y = y; knob.style.transform = `translate(${x * r * .7}px,${y * r * .7}px)`;
+  };
+  jEl.addEventListener('pointerdown', e => { jEl.setPointerCapture(e.pointerId); jMove(e); e.preventDefault(); });
+  jEl.addEventListener('pointermove', e => { if (jEl.hasPointerCapture(e.pointerId)) jMove(e); });
+  for (const ev of ['pointerup', 'pointercancel']) jEl.addEventListener(ev, () => { joy.x = joy.y = 0; knob.style.transform = ''; });
+  addEventListener('keydown', e => { keys[e.code] = 1; if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); });
+  addEventListener('keyup', e => { keys[e.code] = 0; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
+
+  const ptrs = new Map(); let pinch = 0;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); st.idle = 0; cv.focus(); });
+  cv.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; st.idle = 0;
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch) { if (st.mode === 'orbit') st.rad = Math.max(1.1, Math.min(14, st.rad * pinch / d)); }
+      pinch = d; return;
+    }
+    const k = 3.2 / Math.min(innerWidth, innerHeight);
+    if (st.mode === 'orbit') { st.az -= dx * k; st.el = Math.max(.06, Math.min(1.45, st.el + dy * k)); }
+    else if (st.mode === 'fly') { st.yaw += dx * k * .8; st.pitch = Math.max(-1.45, Math.min(1.45, st.pitch + dy * k * .8)); }
+    else { st.lookY += dx * k * .8; st.lookP = Math.max(-1, Math.min(.8, st.lookP + dy * k * .8)); st.lookT = 1.6; }
+  });
+  const up = e => { ptrs.delete(e.pointerId); pinch = 0; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => {
+    e.preventDefault(); st.idle = 0;
+    if (st.mode === 'orbit') st.rad = Math.max(1.1, Math.min(14, st.rad * Math.exp(e.deltaY * .0012)));
+    else if (st.mode === 'fly') st.pos.addScaledVector(cam.getWorldDirection(new THREE.Vector3()), -e.deltaY * .0015);
+  }, { passive: false });
+
+  setMode('orbit');
+  const clock = new THREE.Clock(); let slow = 0, frames = 0, tAcc = 0;
+  const fwd = new THREE.Vector3(), right = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  R.setAnimationLoop(() => {
+    const dt = Math.min(.05, clock.getDelta());
+    if (st.mode === 'orbit') {
+      st.idle += dt; if (st.idle > 2.5) st.az += dt * .07;
+      const c = Math.cos(st.el);
+      cam.position.set(ctr.x + st.rad * c * Math.sin(st.az), ctr.y + st.rad * Math.sin(st.el), ctr.z + st.rad * c * Math.cos(st.az));
+      cam.lookAt(ctr);
+    } else if (st.mode === 'fly') {
+      const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+      const kz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y;
+      const ky = (keys.Space || vert.up ? 1 : 0) - (keys.ShiftLeft || keys.ShiftRight || vert.dn ? 1 : 0);
+      cam.rotation.set(st.pitch, st.yaw, 0);
+      cam.getWorldDirection(fwd); right.crossVectors(fwd, UP).normalize();
+      const sp = .75 * dt * (keys.ShiftLeft && kz ? 1 : 1);
+      st.pos.addScaledVector(fwd, kz * sp).addScaledVector(right, kx * sp); st.pos.y += ky * sp * .8;
+      st.pos.y = Math.max(.02, Math.min(12, st.pos.y));
+      cam.position.copy(st.pos);
+    } else {
+      const rd = roads[st.road]; st.s += SPEEDS[st.v] * dt;
+      const a = at(rd, st.s), b = at(rd, st.s + .05), ahead = at(rd, st.s + .3);
+      fwd.subVectors(b.p, a.p).normalize(); right.crossVectors(fwd, UP).normalize();
+      cam.position.copy(a.p).addScaledVector(right, a.w * .22); cam.position.y += .026;
+      const look = ahead.p.clone().addScaledVector(right, a.w * .22); look.y += .02;
+      cam.lookAt(look);
+      if (st.lookT > 0) st.lookT -= dt; else { st.lookY *= 1 - Math.min(1, dt * 2); st.lookP *= 1 - Math.min(1, dt * 2); }
+      cam.rotation.y += st.lookY; cam.rotation.x += st.lookP;
+    }
+    sky.position.copy(cam.position);
+    R.render(scene, cam);
+    // slow device: lower the picture sharpness once
+    if (!slow) { frames++; tAcc += dt; if (tAcc > 3) { if (frames / tAcc < 28 && pr > 1) { pr = 1; R.setPixelRatio(1); size(); } slow = 1; } }
+  });
+  function hideLoad() { const l = $('#load'); if (l && !l.hidden) { l.hidden = true; } }
+}
+}
+</script>
