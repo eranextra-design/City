@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>סיור בעיר</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -55,6 +56,7 @@ button[aria-pressed=true]{background:var(--ink);color:#fff}
     <button id="m-orbit" aria-pressed="true">מבט על</button>
     <button id="m-fly" aria-pressed="false">טיסה</button>
     <button id="m-ride" aria-pressed="false">נסיעה בכביש</button>
+    <button id="m-follow" aria-pressed="false">עקוב</button>
   </div>
 </div>
 <div class="glass" id="hint"></div>
@@ -63,19 +65,28 @@ button[aria-pressed=true]{background:var(--ink);color:#fff}
     <div class="row"><button id="rA" class="on">לולאה א</button><button id="rB">לולאה ב</button></div>
     <div class="row"><button data-v="0">איטי</button><button data-v="1" class="on">רגיל</button><button data-v="2">מהיר</button></div>
   </div>
+  <div class="glass pad" id="folPad" hidden>
+    <div class="row"><button id="fPrev">הקודם</button><button id="fNext" class="on">הבא</button></div>
+  </div>
   <div class="glass pad" id="flyPad" hidden><button id="up" class="big" aria-label="למעלה">▲</button><button id="dn" class="big" aria-label="למטה">▼</button></div>
   <div class="glass" id="joy" hidden><div id="knob"></div></div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/"}}</script>
 <script>
+// אם ספריית התלת ממד לא עלתה תוך 20 שניות - הודעה במקום מסך טעינה תקוע
+setTimeout(() => { if (!window.__cityGo) { const t = document.getElementById('lt'); if (t) t.textContent = 'לא הצלחתי לטעון את ספריית התלת ממד. נסו לרענן.'; } }, 20000);
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+window.__cityGo = 1;
 {
 const $ = s => document.querySelector(s);
 const touch = matchMedia('(pointer:coarse)').matches;
 const lb = $('#lb'), lt = $('#lt');
 const fail = e => { lt.textContent = 'לא הצלחתי לטעון את העיר: ' + (e && e.message ? e.message : e); lb.style.background = '#c0392b'; };
-if (!window.THREE) fail('ספריית התלת ממד לא נטענה');
-else start().catch(fail);
+start().catch(fail);
 
 async function start() {
   const cv = $('#c');
@@ -193,20 +204,24 @@ async function start() {
   const HINT = {
     orbit: touch ? '<b>גרירה</b> לסובב את העיר. <b>צביטה</b> להתקרב.' : '<b>גרירה</b> לסובב את העיר. <b>גלגלת</b> להתקרב.',
     fly: touch ? '<b>העיגול</b> לטוס. <b>גרירה</b> להסתכל. <b>למעלה / למטה</b> לגובה.' : '<b>W A S D</b> או החצים לטוס. <b>גרירה</b> להסתכל. <b>רווח / Shift</b> למעלה ולמטה.',
-    ride: '<b>נוסעים</b> על הכביש של הלולאה. <b>גרירה</b> להסתכל לצדדים.'
+    ride: '<b>נוסעים</b> על הכביש של הלולאה. <b>גרירה</b> להסתכל לצדדים.',
+    follow: ''
   };
+  const MODES = ['orbit', 'fly', 'ride', 'follow'];
   const setMode = md => {
     if (md === 'fly') {
       const d = cam.getWorldDirection(new THREE.Vector3());
       st.pos.copy(cam.position); st.yaw = Math.atan2(-d.x, -d.z); st.pitch = Math.asin(Math.max(-1, Math.min(1, d.y)));
     }
     if (md === 'orbit') st.idle = 0;
+    if (md === 'follow') st.fSnap = 1;
     st.mode = md; cam.near = md === 'orbit' ? .03 : .006; cam.updateProjectionMatrix();
-    for (const k of ['orbit', 'fly', 'ride']) $('#m-' + k).setAttribute('aria-pressed', k === md);
-    $('#hint').innerHTML = HINT[md];
+    for (const k of MODES) $('#m-' + k).setAttribute('aria-pressed', k === md);
+    $('#hint').innerHTML = md === 'follow' ? folHint() : HINT[md];
     $('#ridePad').hidden = md !== 'ride'; $('#flyPad').hidden = !(md === 'fly' && touch); $('#joy').hidden = !(md === 'fly' && touch);
+    $('#folPad').hidden = md !== 'follow';
   };
-  for (const k of ['orbit', 'fly', 'ride']) $('#m-' + k).onclick = () => setMode(k);
+  for (const k of MODES) $('#m-' + k).onclick = () => setMode(k);
   $('#rA').onclick = () => { st.road = 'A'; $('#rA').className = 'on'; $('#rB').className = ''; };
   $('#rB').onclick = () => { st.road = 'B'; $('#rB').className = 'on'; $('#rA').className = ''; };
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { st.v = +b.dataset.v; document.querySelectorAll('[data-v]').forEach(x => x.className = x === b ? 'on' : ''); });
@@ -235,12 +250,16 @@ async function start() {
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; st.idle = 0;
     if (ptrs.size === 2) {
       const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch) { if (st.mode === 'orbit') st.rad = Math.max(1.1, Math.min(14, st.rad * pinch / d)); }
+      if (pinch) {
+        if (st.mode === 'orbit') st.rad = Math.max(1.1, Math.min(14, st.rad * pinch / d));
+        else if (st.mode === 'follow') st.fZoom = Math.max(.5, Math.min(4, st.fZoom * pinch / d));
+      }
       pinch = d; return;
     }
     const k = 3.2 / Math.min(innerWidth, innerHeight);
     if (st.mode === 'orbit') { st.az -= dx * k; st.el = Math.max(.06, Math.min(1.45, st.el + dy * k)); }
     else if (st.mode === 'fly') { st.yaw += dx * k * .8; st.pitch = Math.max(-1.45, Math.min(1.45, st.pitch + dy * k * .8)); }
+    else if (st.mode === 'follow') { st.fAz -= dx * k; st.fEl = Math.max(-.2, Math.min(1.2, st.fEl + dy * k)); }
     else { st.lookY += dx * k * .8; st.lookP = Math.max(-1, Math.min(.8, st.lookP + dy * k * .8)); st.lookT = 1.6; }
   });
   const up = e => { ptrs.delete(e.pointerId); pinch = 0; };
@@ -248,15 +267,95 @@ async function start() {
   cv.addEventListener('wheel', e => {
     e.preventDefault(); st.idle = 0;
     if (st.mode === 'orbit') st.rad = Math.max(1.1, Math.min(14, st.rad * Math.exp(e.deltaY * .0012)));
+    else if (st.mode === 'follow') st.fZoom = Math.max(.5, Math.min(4, st.fZoom * Math.exp(e.deltaY * .0012)));
     else if (st.mode === 'fly') st.pos.addScaledVector(cam.getWorldDirection(new THREE.Vector3()), -e.deltaY * .0015);
   }, { passive: false });
+
+  // ---- חיים בעיר: דמויות מהמשחק הולכות, חיות רצות, מכוניות נוסעות, מטוס, חלליות וציפורים בשמיים
+  // [קובץ, שם, גובה/אורך, מהירות]; הדמויות פונות קדימה ל-+Z בקובץ
+  const WALKERS = [['c_ninja', 'נינג\'ה', .045, 2.2], ['c_mage', 'קוסם', .045, .75], ['c_witch', 'מכשפה', .045, .75], ['c_bear', 'דוב', .05, .75],
+    ['c_yeti', 'יטי', .055, .75], ['c_orc', 'אורק', .05, .75], ['c_stone', 'איש האבן', .05, .75], ['c_fireman', 'איש האש', .045, .75],
+    ['c_silver', 'הכסוף', .045, .75], ['c_firekid', 'ילד האש', .04, 2.2]];
+  const ANIMALS = [['a_panther', 'פנתר', .075, .14], ['a_olef', 'זאב', .07, .13], ['a_pig', 'חזיר בר', .06, .08]];
+  const CARS = [['car', 'מכונית מרוץ', .075, .3, 0], ['car1', 'מכונית ספורט', .075, .36, 0], ['car2', 'מכונית צבעונית', .075, .28, 0], ['car3', 'מכונית מרחפת', .08, .25, .02]];
+  const FLYERS = [['plane', 'מטוס', .22, .55, .3], ['ship', 'ספינת כדורים', .22, .42, .25], ['speship', 'חללית ארוכה', .24, .62, .3], ['ship3d', 'חללית קרב', .2, .48, .25],
+    ['a_eagle', 'נשר', .24, .3, .35], ['a_griffin', 'גריפין', .2, .26, .2], ['a_snik', 'דרקון', .3, .14, 0]];
+  const life = [], mixers = [], gl = new GLTFLoader();
+  const rdKeys = Object.keys(roads);
+  const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpR = new THREE.Vector3();
+  const roadPose = (o, dt) => {
+    const rd = roads[o.road]; o.s += o.v * o.dir * dt;
+    const a = at(rd, o.s), b = at(rd, o.s + .03 * o.dir);
+    tmpA.subVectors(b.p, a.p).setY(0).normalize(); tmpR.crossVectors(tmpA, UP0);
+    const lat = o.lat * a.w * o.dir;
+    o.obj.position.copy(a.p).addScaledVector(tmpR, lat); o.obj.position.y += o.hover;
+    o.obj.rotation.set(0, Math.atan2(tmpA.x, tmpA.z), 0);
+  };
+  const skyPose = (o, dt) => {
+    o.th += o.v * dt / o.rx * o.dir;
+    const P = th => tmpB.set(ctr.x + o.rx * Math.cos(th), o.y0 + o.amp * Math.sin(2 * th + o.ph), ctr.z + o.rz * Math.sin(th));
+    const p = P(o.th).clone(), d = P(o.th + .01 * o.dir).sub(p).normalize();
+    o.obj.position.copy(p);
+    o.obj.rotation.set(-Math.asin(Math.max(-1, Math.min(1, d.y))), Math.atan2(d.x, d.z), o.bank * o.dir * -1, 'YXZ');
+  };
+  const UP0 = new THREE.Vector3(0, 1, 0);
+  let roadSlot = 0;
+  const addMover = (g, def, kind) => {
+    const [file, name, size, v, extra] = def, obj = g.scene;
+    obj.traverse(c => { if (c.isMesh) { c.castShadow = kind !== 'sky'; c.frustumCulled = false; } });
+    obj.scale.setScalar(size); obj.rotation.order = 'YXZ'; scene.add(obj);
+    const o = { obj, name, size, kind, v, dir: 1 };
+    if (g.animations && g.animations.length) {
+      const mx = new THREE.AnimationMixer(obj), act = mx.clipAction(g.animations[0]);
+      act.play(); act.time = Math.random() * g.animations[0].duration;
+      if (kind === 'animal') act.timeScale = v / (size * 1.45);
+      mixers.push(mx);
+    }
+    if (kind === 'sky') {
+      const i = life.filter(x => x.kind === 'sky').length;
+      Object.assign(o, { rx: 2.4 + (i % 4) * .7, rz: 2 + ((i + 2) % 4) * .6, y0: 1.1 + (i % 3) * .45 + (name === 'דרקון' ? .4 : 0), amp: .18, ph: i * 1.7, th: i * .9, dir: i % 2 ? -1 : 1, bank: extra });
+    } else {
+      const k = roadSlot++, road = rdKeys[k % rdKeys.length], rd = roads[road];
+      const dir = k % 3 === 1 ? -1 : 1;
+      Object.assign(o, { road, s: (k * .37 % 1) * rd.len, dir, hover: kind === 'car' ? extra : 0,
+        lat: kind === 'car' ? .24 : (k % 2 ? .43 : -.43) * dir });
+      if (kind === 'walk') o.v = size * v;
+    }
+    life.push(o);
+    if (st.mode === 'follow') $('#hint').innerHTML = folHint();
+  };
+  const loadLife = async () => {
+    const jobs = [...CARS.map(d => [d, 'car']), ...WALKERS.map(d => [d, 'walk']), ...ANIMALS.map(d => [d, 'animal']), ...FLYERS.map(d => [d, 'sky'])];
+    for (const [d, kind] of jobs) {
+      try { addMover(await gl.loadAsync('life/' + d[0] + '.glb'), d, kind); } catch (e) { console.warn('life', d[0], e); }
+    }
+  };
+  st.fIdx = 0; st.fAz = 0; st.fEl = .35; st.fZoom = 1; st.fSnap = 1;
+  const folHint = () => life.length ? 'עוקבים אחרי <b>' + life[st.fIdx % life.length].name + '</b> (' + (st.fIdx % life.length + 1) + ' מתוך ' + life.length + '). <b>גרירה</b> לסובב.' : 'הדמויות עוד נטענות…';
+  const folStep = k => { if (!life.length) return; st.fIdx = (st.fIdx + k + life.length) % life.length; st.fSnap = 1; st.fAz = 0; $('#hint').innerHTML = folHint(); };
+  $('#fNext').onclick = () => folStep(1); $('#fPrev').onclick = () => folStep(-1);
+  const folPos = new THREE.Vector3(), folLook = new THREE.Vector3(), folDir = new THREE.Vector3();
+  const followCam = dt => {
+    if (!life.length) return;
+    const o = life[st.fIdx % life.length], sz = o.size * st.fZoom;
+    o.obj.getWorldDirection(folDir); folDir.y = 0; if (folDir.lengthSq() < 1e-6) folDir.set(0, 0, 1); folDir.normalize();
+    const back = (o.kind === 'sky' ? 2.6 : 2.4) * sz + (o.kind === 'sky' ? 0 : .012);
+    const yaw = Math.atan2(folDir.x, folDir.z) + Math.PI + st.fAz;
+    folPos.set(Math.sin(yaw) * Math.cos(st.fEl), Math.sin(st.fEl), Math.cos(yaw) * Math.cos(st.fEl)).multiplyScalar(back).add(o.obj.position);
+    folLook.copy(o.obj.position); folLook.y += (o.kind === 'sky' ? 0 : .5) * o.size;
+    if (st.fSnap) { cam.position.copy(folPos); st.fSnap = 0; } else cam.position.lerp(folPos, 1 - Math.exp(-dt * 5));
+    cam.lookAt(folLook);
+  };
 
   setMode('orbit');
   const clock = new THREE.Clock(); let slow = 0, frames = 0, tAcc = 0;
   const fwd = new THREE.Vector3(), right = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   R.setAnimationLoop(() => {
     const dt = Math.min(.05, clock.getDelta());
-    if (st.mode === 'orbit') {
+    for (const mx of mixers) mx.update(dt);
+    for (const o of life) (o.kind === 'sky' ? skyPose : roadPose)(o, dt);
+    if (st.mode === 'follow') followCam(dt);
+    else if (st.mode === 'orbit') {
       st.idle += dt; if (st.idle > 2.5) st.az += dt * .07;
       const c = Math.cos(st.el);
       cam.position.set(ctr.x + st.rad * c * Math.sin(st.az), ctr.y + st.rad * Math.sin(st.el), ctr.z + st.rad * c * Math.cos(st.az));
@@ -286,7 +385,7 @@ async function start() {
     // slow device: lower the picture sharpness once
     if (!slow) { frames++; tAcc += dt; if (tAcc > 3) { if (frames / tAcc < 28 && pr > 1) { pr = 1; R.setPixelRatio(1); size(); } slow = 1; } }
   });
-  function hideLoad() { const l = $('#load'); if (l && !l.hidden) { l.hidden = true; } }
+  function hideLoad() { const l = $('#load'); if (l && !l.hidden) { l.hidden = true; setTimeout(() => loadLife().catch(e => console.warn('life', e)), 0); } }
 }
 }
 </script>
