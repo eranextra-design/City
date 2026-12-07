@@ -182,6 +182,8 @@ end
 
 -- ---------- move them every frame ----------
 local UP = Vector3.new(0, 1, 0)
+-- the models come out of the import facing the other way: turn them around
+local FACE_FIX = CFrame.Angles(0, math.pi, 0)
 local function flat(v)
 	v = Vector3.new(v.X, 0, v.Z)
 	return v.Magnitude > 1e-6 and v.Unit or Vector3.new(0, 0, -1)
@@ -225,6 +227,7 @@ RunService.RenderStepped:Connect(function(dt)
 			p = p + right * (c.lat * w * c.dir) + Vector3.new(0, c.hover, 0)
 			base = CFrame.lookAt(p, p + fwd)
 		end
+		base = base * FACE_FIX
 		-- flip book: show one pose of the walk cycle at a time
 		local frame = 1
 		if c.frames > 1 and c.duration > 0 then
