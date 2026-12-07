@@ -9,7 +9,7 @@ local P = --PLACEMENT--
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
-local VERSION = "v5"
+local VERSION = "v6"
 local report = {}
 local function say(line) table.insert(report, line) end
 
@@ -70,6 +70,12 @@ for _, name in ipairs(NAMES) do
 				n += 1
 				d.Anchored = true
 				d.CastShadow = not isCloud
+				-- Roblox makes a simpler copy of a mesh to show from far away ("Automatic").
+				-- For a road loop that spans the whole city, that simpler copy turns into big flat
+				-- grey sheets over the buildings. "Precise" always shows the real shape.
+				if d:IsA("MeshPart") then
+					pcall(function() d.RenderFidelity = Enum.RenderFidelity.Precise end)
+				end
 				if isCloud then d.Transparency = 0.12 end
 				local key = partKey(d, model, want.parts)
 				if key then
