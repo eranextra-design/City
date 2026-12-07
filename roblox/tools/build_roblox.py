@@ -52,15 +52,19 @@ def fix_winding(pos, nrm, tri):
     return tri, int(bad.sum())
 
 
-def split(tri, cen):
-    """Split triangles along the longest axis until every piece fits the limit."""
-    if len(tri) <= MAX_TRIS:
-        return [tri]
+MAX_EXTENT = 160      # studs. Long thin roads in one piece turn into flat sheets when Roblox simplifies them
+
+
+def split(tri, cen, compact=False):
+    """Split triangles along the longest axis until every piece fits the limits."""
     c = cen[tri]
-    ax = int(np.argmax(c.max(0) - c.min(0)))
+    ext = (c.max(0) - c.min(0)) if len(tri) else np.zeros(3)
+    if len(tri) <= MAX_TRIS and not (compact and ext[[0, 2]].max() > MAX_EXTENT and len(tri) > 50):
+        return [tri]
+    ax = int(np.argmax(ext))
     order = np.argsort(c[:, ax], kind='stable')
     h = len(tri) // 2
-    return split(tri[order[:h]], cen) + split(tri[order[h:]], cen)
+    return split(tri[order[:h]], cen, compact) + split(tri[order[h:]], cen, compact)
 
 
 # ---- build all chunks ----
@@ -72,7 +76,7 @@ for r in city['meshes']:
     flipped += nb
     cen_all = pos[tri].mean(1)                 # triangle centres
     tri_ids = np.arange(len(tri))
-    for part in split(tri_ids, cen_all):
+    for part in split(tri_ids, cen_all, compact=not mats[r['mat']].get('tex')):
         t = tri[part]
         used, inv = np.unique(t.ravel(), return_inverse=True)
         chunks.append(dict(mat=r['mat'], pos=pos[used].astype(np.float32), nrm=nrm[used],

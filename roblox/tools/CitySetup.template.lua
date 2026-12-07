@@ -9,7 +9,7 @@ local P = --PLACEMENT--
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
-local VERSION = "v6"
+local VERSION = "final"
 local report = {}
 local function say(line) table.insert(report, line) end
 
@@ -25,7 +25,7 @@ for _, n in ipairs(NAMES) do copies[n] = {} end
 for _, m in ipairs(workspace:GetDescendants()) do
 	if m:IsA("Model") then
 		for _, n in ipairs(NAMES) do
-			if m.Name == n or string.sub(m.Name, 1, #n + 1) == n .. "." or string.sub(m.Name, 1, #n + 1) == n .. " " then
+			if m.Name == n or string.find(m.Name, n, 1, true) then
 				-- skip models that sit inside another copy of the same file
 				local p, inside = m.Parent, false
 				while p and p ~= workspace do
@@ -134,6 +134,29 @@ else
 	say("Life: not in Workspace (fine if you have not done step 2 yet)")
 end
 
+-- keep only the city in the world: anything else with parts (the Baseplate, old tries, other
+-- imports) moves to ServerStorage > NotCity. Nothing is deleted; drag it back if you want it.
+local KEEP = { City_1 = true, City_2 = true, City_3 = true, City_4 = true, Clouds = true, Life = true, CitySpawn = true }
+local store = game:GetService("ServerStorage"):FindFirstChild("NotCity") or Instance.new("Folder")
+store.Name = "NotCity"
+store.Parent = game:GetService("ServerStorage")
+for _, child in ipairs(workspace:GetChildren()) do
+	local ours = KEEP[child.Name] or child:IsA("Terrain") or child:IsA("Camera")
+	for _, n in ipairs(NAMES) do
+		if copies[n][1] == child then ours = true end
+	end
+	if not ours then
+		local parts = child:IsA("BasePart") and 1 or 0
+		for _, d in ipairs(child:GetDescendants()) do
+			if d:IsA("BasePart") then parts += 1 end
+		end
+		if parts > 0 then
+			child.Parent = store
+			say(string.format("moved %s (%d parts) to ServerStorage > NotCity", child.Name, parts))
+		end
+	end
+end
+
 -- the sea: terrain water around the city, its surface where the web version has it
 local SEA_Y = P.seaLevel
 workspace.Terrain:FillBlock(CFrame.new(0, SEA_Y - 8, 0), Vector3.new(2048, 16, 2048), Enum.Material.Water)
@@ -166,4 +189,6 @@ spawn.Parent = workspace
 
 print("CitySetup " .. VERSION .. " report:")
 for _, line in ipairs(report) do print("  " .. line) end
-print(string.format("CitySetup %s done: %d of %d parts placed (should be 35 of 35).", VERSION, totalPlaced, totalParts))
+local expectedParts = 0
+for _, n in ipairs(NAMES) do for _ in pairs(P[n].parts) do expectedParts += 1 end end
+print(string.format("CitySetup %s done: %d of %d parts placed (should be %d of %d).", VERSION, totalPlaced, totalParts, expectedParts, expectedParts))
