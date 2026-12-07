@@ -8,12 +8,34 @@
 local P = --PLACEMENT--
 
 local Lighting = game:GetService("Lighting")
-local missing = {}
+local RunService = game:GetService("RunService")
+local VERSION = "v3"
+local report = {}
+local function say(line) table.insert(report, line) end
 
-local function findModel(name)
-	local m = workspace:FindFirstChild(name, true)
-	if m and m:IsA("Model") then return m end
-	return nil
+if RunService:IsRunning() then
+	warn("CitySetup " .. VERSION .. ": the game is playing. Press Stop first, then run this again (changes made during Play are thrown away).")
+	return
+end
+
+-- every imported copy of each file, wherever it ended up (Studio may call it "City_1", "City_1.glb", ...)
+local NAMES = { "City_1", "City_2", "City_3", "City_4", "Clouds" }
+local copies = {}
+for _, n in ipairs(NAMES) do copies[n] = {} end
+for _, m in ipairs(workspace:GetDescendants()) do
+	if m:IsA("Model") then
+		for _, n in ipairs(NAMES) do
+			if m.Name == n or string.sub(m.Name, 1, #n + 1) == n .. "." or string.sub(m.Name, 1, #n + 1) == n .. " " then
+				-- skip models that sit inside another copy of the same file
+				local p, inside = m.Parent, false
+				while p and p ~= workspace do
+					if p.Name == m.Name then inside = true end
+					p = p.Parent
+				end
+				if not inside then table.insert(copies[n], m) end
+			end
+		end
+	end
 end
 
 -- which piece of the city is this part? (Studio may add something to the name, like ".001")
@@ -28,48 +50,54 @@ local function partKey(part, model, parts)
 	return nil
 end
 
-local placed, lost = 0, {}
-for _, name in ipairs({ "City_1", "City_2", "City_3", "City_4", "Clouds" }) do
-	local model = findModel(name)
-	local want = P[name]
-	if not model then
-		table.insert(missing, name)
+-- extra copies (a file imported twice) go to ServerStorage, so only one city is left in the world
+local extra = game:GetService("ServerStorage"):FindFirstChild("CityExtraCopies") or Instance.new("Folder")
+extra.Name = "CityExtraCopies"
+extra.Parent = game:GetService("ServerStorage")
+
+local totalPlaced, totalParts = 0, 0
+for _, name in ipairs(NAMES) do
+	local list, want = copies[name], P[name]
+	if #list == 0 then
+		say(name .. ": NOT FOUND in Workspace")
 	else
+		local model = list[1]
+		for i = 2, #list do list[i].Parent = extra end
 		local isCloud = name == "Clouds"
+		local n, placed, lost = 0, 0, {}
 		for _, d in ipairs(model:GetDescendants()) do
 			if d:IsA("BasePart") then
+				n += 1
 				d.Anchored = true
-				d.CanCollide = not isCloud
-				d.CanTouch = not isCloud
 				d.CastShadow = not isCloud
 				if isCloud then d.Transparency = 0.12 end
-				-- put every part on its own exact spot and size, whatever the import did to it
 				local key = partKey(d, model, want.parts)
 				if key then
 					local spot = want.parts[key]
 					d.Size = spot[2]
 					d.CFrame = CFrame.new(spot[1])
 					placed += 1
-					-- collision: road markings are paint, you walk over them; the ground and the
-					-- buildings get their real shape instead of a rough box (the box blocked the street)
+					-- road paint is walked over; ground and buildings get their real shape, not a rough box
 					if isCloud or string.match(key, "^Line") then
 						d.CanCollide = false
 						d.CanQuery = false
 					else
 						d.CanCollide = true
-						d.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
+						pcall(function() d.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition end)
 					end
 				else
-					table.insert(lost, name .. "/" .. d:GetFullName())
+					table.insert(lost, d.Name)
 				end
 			end
 		end
 		model.Parent = workspace
+		totalPlaced += placed
+		totalParts += n
+		local line = string.format("%s: %d parts, %d placed", name, n, placed)
+		if #list > 1 then line ..= string.format(", %d extra copies moved to ServerStorage", #list - 1) end
+		if #lost > 0 then line ..= ", unknown names: " .. table.concat(lost, " ", 1, math.min(#lost, 8)) end
+		say(line)
 	end
-end
-print("CitySetup: put " .. placed .. " parts in place, with exact collision.")
-if #lost > 0 then
-	warn("CitySetup: could not tell where these go: " .. table.concat(lost, ", "))
 end
 
 -- the sea: terrain water around the city, its surface where the web version has it
@@ -102,8 +130,6 @@ spawn.CanCollide = false
 spawn.Position = P.spawn
 spawn.Parent = workspace
 
-if #missing > 0 then
-	warn("CitySetup: did not find " .. table.concat(missing, ", ") .. " in Workspace. Import those files and run this again.")
-else
-	print("CitySetup: the city is in place.")
-end
+print("CitySetup " .. VERSION .. " report:")
+for _, line in ipairs(report) do print("  " .. line) end
+print(string.format("CitySetup %s done: %d of %d parts placed (should be 35 of 35).", VERSION, totalPlaced, totalParts))
