@@ -9,7 +9,7 @@ local P = --PLACEMENT--
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
-local VERSION = "v4"
+local VERSION = "v5"
 local report = {}
 local function say(line) table.insert(report, line) end
 
@@ -64,7 +64,7 @@ for _, name in ipairs(NAMES) do
 		local model = list[1]
 		for i = 2, #list do list[i].Parent = extra end
 		local isCloud = name == "Clouds"
-		local n, placed, lost = 0, 0, {}
+		local n, placed, lost, colored = 0, 0, {}, 0
 		for _, d in ipairs(model:GetDescendants()) do
 			if d:IsA("BasePart") then
 				n += 1
@@ -77,6 +77,16 @@ for _, name in ipairs(NAMES) do
 					d.Size = spot[2]
 					d.CFrame = CFrame.new(spot[1])
 					placed += 1
+					-- parts without a picture (roads, road lines, concrete, undersides, clouds): the import
+					-- leaves them white, so give them back the colour they have on the website
+					if spot[3] then
+						d.Color = spot[3]
+						d.Material = Enum.Material.SmoothPlastic
+						for _, sa in ipairs(d:GetChildren()) do
+							if sa:IsA("SurfaceAppearance") then pcall(function() sa.Color = spot[3] end) end
+						end
+						colored += 1
+					end
 					-- road paint is walked over; ground and buildings get their real shape, not a rough box
 					if isCloud or string.match(key, "^Line") then
 						d.CanCollide = false
@@ -93,7 +103,7 @@ for _, name in ipairs(NAMES) do
 		model.Parent = workspace
 		totalPlaced += placed
 		totalParts += n
-		local line = string.format("%s: %d parts, %d placed", name, n, placed)
+		local line = string.format("%s: %d parts, %d placed, %d coloured", name, n, placed, colored)
 		if #list > 1 then line ..= string.format(", %d extra copies moved to ServerStorage", #list - 1) end
 		if #lost > 0 then line ..= ", unknown names: " .. table.concat(lost, " ", 1, math.min(#lost, 8)) end
 		say(line)

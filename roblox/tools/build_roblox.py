@@ -148,7 +148,8 @@ def write_glb(path, name, parts):
         ix = c['idx'].ravel()
         ix_acc = acc(ix.astype(np.uint16), 5123, 'SCALAR', 34963) if ix.max() < 65535 else acc(ix, 5125, 'SCALAR', 34963)
         lo_, hi_ = c['pos'].min(0), c['pos'].max(0)
-        PARTS.setdefault(name, []).append(('%s_%d' % (base, counter[base]), (lo_ + hi_) / 2, hi_ - lo_))
+        PARTS.setdefault(name, []).append(('%s_%d' % (base, counter[base]), (lo_ + hi_) / 2, hi_ - lo_,
+                                           None if mats[c['mat']].get('tex') else mats[c['mat']].get('color')))
         meshes.append({'name': '%s_%d' % (base, counter[base]),
                        'primitives': [{'attributes': attrs, 'indices': ix_acc, 'material': material(c['mat'])}]})
         nodes.append({'name': meshes[-1]['name'], 'mesh': len(meshes) - 1})
@@ -200,8 +201,8 @@ road0 = np.array(city['roads']['A'][0][:3]) * SCALE
 lines = ['{']
 for name, centre, size in placement:
     lines.append('\t%s = { centre = %s, size = %s, parts = {' % (name, lua_v3(centre), lua_v3(size)))
-    for pn, pc, ps in PARTS[name]:
-        lines.append('\t\t%s = { %s, %s },' % (pn, lua_v3(pc), lua_v3(ps)))
+    for pn, pc, ps, col in PARTS[name]:
+        lines.append('\t\t%s = { %s, %s%s },' % (pn, lua_v3(pc), lua_v3(ps), (', ' + lua_c3(col)) if col else ''))
     lines.append('\t} },')
 lines += ['\tsunDirection = %s,' % lua_v3(city['sunDir']),
           '\tskyHorizon = %s,' % lua_c3(sky['horizon']),
