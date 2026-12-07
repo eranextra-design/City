@@ -50,6 +50,15 @@ for _, name in ipairs({ "City_1", "City_2", "City_3", "City_4", "Clouds" }) do
 					d.Size = spot[2]
 					d.CFrame = CFrame.new(spot[1])
 					placed += 1
+					-- collision: road markings are paint, you walk over them; the ground and the
+					-- buildings get their real shape instead of a rough box (the box blocked the street)
+					if isCloud or string.match(key, "^Line") then
+						d.CanCollide = false
+						d.CanQuery = false
+					else
+						d.CanCollide = true
+						d.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
+					end
 				else
 					table.insert(lost, name .. "/" .. d:GetFullName())
 				end
@@ -58,7 +67,7 @@ for _, name in ipairs({ "City_1", "City_2", "City_3", "City_4", "Clouds" }) do
 		model.Parent = workspace
 	end
 end
-print("CitySetup: put " .. placed .. " parts in place.")
+print("CitySetup: put " .. placed .. " parts in place, with exact collision.")
 if #lost > 0 then
 	warn("CitySetup: could not tell where these go: " .. table.concat(lost, ", "))
 end
