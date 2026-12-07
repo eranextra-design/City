@@ -1,7 +1,7 @@
 --[[ CitySetup: run once in Roblox Studio's Command Bar (View > Command Bar), after importing
      City_1 .. City_4 and Clouds with File > Import 3D.
 
-     It puts every imported piece back in its place, anchors it, adds the sea, the sky light
+     It puts every imported part back on its own spot and size, anchors it, adds the sea, the sky light
      and a spawn point on the road. Running it again is safe: it only moves things back into place.
      Made by build_roblox.py, do not edit the numbers by hand. ]]
 
@@ -16,6 +16,19 @@ local function findModel(name)
 	return nil
 end
 
+-- which piece of the city is this part? (Studio may add something to the name, like ".001")
+local function partKey(part, model, parts)
+	local inst = part
+	while inst and inst ~= model do
+		if parts[inst.Name] then return inst.Name end
+		local m = string.match(inst.Name, "^(%a+_%d+)")
+		if m and parts[m] then return m end
+		inst = inst.Parent
+	end
+	return nil
+end
+
+local placed, lost = 0, {}
 for _, name in ipairs({ "City_1", "City_2", "City_3", "City_4", "Clouds" }) do
 	local model = findModel(name)
 	local want = P[name]
@@ -30,13 +43,24 @@ for _, name in ipairs({ "City_1", "City_2", "City_3", "City_4", "Clouds" }) do
 				d.CanTouch = not isCloud
 				d.CastShadow = not isCloud
 				if isCloud then d.Transparency = 0.12 end
+				-- put every part on its own exact spot and size, whatever the import did to it
+				local key = partKey(d, model, want.parts)
+				if key then
+					local spot = want.parts[key]
+					d.Size = spot[2]
+					d.CFrame = CFrame.new(spot[1])
+					placed += 1
+				else
+					table.insert(lost, name .. "/" .. d:GetFullName())
+				end
 			end
 		end
-		-- move the whole piece so its bounding box sits exactly where the web city has it
-		local box = model:GetBoundingBox()
-		model:TranslateBy(want.centre - box.Position)
 		model.Parent = workspace
 	end
+end
+print("CitySetup: put " .. placed .. " parts in place.")
+if #lost > 0 then
+	warn("CitySetup: could not tell where these go: " .. table.concat(lost, ", "))
 end
 
 -- the sea: terrain water around the city, its surface where the web version has it

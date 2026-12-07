@@ -147,6 +147,8 @@ def write_glb(path, name, parts):
             attrs['TEXCOORD_0'] = acc(c['uv'], 5126, 'VEC2', 34962)
         ix = c['idx'].ravel()
         ix_acc = acc(ix.astype(np.uint16), 5123, 'SCALAR', 34963) if ix.max() < 65535 else acc(ix, 5125, 'SCALAR', 34963)
+        lo_, hi_ = c['pos'].min(0), c['pos'].max(0)
+        PARTS.setdefault(name, []).append(('%s_%d' % (base, counter[base]), (lo_ + hi_) / 2, hi_ - lo_))
         meshes.append({'name': '%s_%d' % (base, counter[base]),
                        'primitives': [{'attributes': attrs, 'indices': ix_acc, 'material': material(c['mat'])}]})
         nodes.append({'name': meshes[-1]['name'], 'mesh': len(meshes) - 1})
@@ -171,6 +173,7 @@ def lua_v3(v):
 
 
 placement = []
+PARTS = {}
 print('studs per unit: %g, faces turned around: %d' % (SCALE, flipped))
 for name, parts in files.items():
     write_glb(os.path.join(OUT, name + '.glb'), name, parts)
@@ -196,7 +199,10 @@ sea_c = (np.array(sea[0][0][1:]) * 0.45 + np.array(sea[0][1][1:]) * 0.55) if sea
 road0 = np.array(city['roads']['A'][0][:3]) * SCALE
 lines = ['{']
 for name, centre, size in placement:
-    lines.append('\t%s = { centre = %s, size = %s },' % (name, lua_v3(centre), lua_v3(size)))
+    lines.append('\t%s = { centre = %s, size = %s, parts = {' % (name, lua_v3(centre), lua_v3(size)))
+    for pn, pc, ps in PARTS[name]:
+        lines.append('\t\t%s = { %s, %s },' % (pn, lua_v3(pc), lua_v3(ps)))
+    lines.append('\t} },')
 lines += ['\tsunDirection = %s,' % lua_v3(city['sunDir']),
           '\tskyHorizon = %s,' % lua_c3(sky['horizon']),
           '\tskyZenith = %s,' % lua_c3(sky['zenith']),
