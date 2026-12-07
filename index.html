@@ -1,4 +1,5 @@
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>סיור בעיר</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -30,7 +31,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button[aria-pressed=true]{background:var(--ink);color:#fff}
 .bot{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}
 .bot>*{pointer-events:auto}
-#hint{position:fixed;top:calc(env(safe-area-inset-top,0px) + 96px);right:max(16px,env(safe-area-inset-right,0px));padding:9px 14px;font-size:14px;color:var(--soft);max-width:440px;pointer-events:none}
+#hint{position:fixed;top:calc(env(safe-area-inset-top,0px) + 170px);right:max(16px,env(safe-area-inset-right,0px));padding:9px 14px;font-size:14px;color:var(--soft);max-width:440px;pointer-events:none}
 #hint b{color:var(--ink);font-weight:500}
 .pad{display:flex;flex-direction:column;gap:8px;padding:6px}
 .pad button{min-width:56px;font-size:15px}
@@ -45,7 +46,18 @@ button[aria-pressed=true]{background:var(--ink);color:#fff}
 .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 #lt{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
 .pad .big{font-size:20px;min-height:52px}
-@media(max-width:600px){h1{font-size:20px}.seg{width:100%}.seg button{flex:1;padding:0 8px}#hint{font-size:13px;top:calc(env(safe-area-inset-top,0px) + 150px);left:max(16px,env(safe-area-inset-left,0px));max-width:none}#joy{width:116px;height:116px}#knob{left:30px;top:30px}}
+/* כפתורים גדולים: המצבים פי 3, הקודם / הבא פי 4, וגם הלחצנים של הנסיעה והטיסה */
+.seg button{min-height:132px;padding:0 36px;font-size:40px;font-weight:700;border-radius:24px}
+.seg{padding:6px;gap:6px;border-radius:30px}
+.pad{gap:10px;padding:8px;border-radius:30px}
+.pad button,.pad .big{min-height:132px;min-width:132px;padding:0 32px;font-size:40px;font-weight:700;border-radius:24px}
+#folPad button{min-height:176px;min-width:260px;padding:0 44px;font-size:56px}
+.row{gap:8px}
+@media(max-width:600px){h1{font-size:20px}.ttl{padding:8px 14px}.ttl .sub{display:none}
+  .seg{width:100%;display:grid;grid-template-columns:1fr 1fr;border-radius:22px}.seg button{padding:2px 8px;min-height:60px;font-size:22px;white-space:normal;line-height:1.1;border-radius:16px}
+  #hint{font-size:13px;left:max(16px,env(safe-area-inset-left,0px));max-width:none}#joy{width:116px;height:116px}#knob{left:30px;top:30px}
+  .bot{flex-wrap:wrap}.pad{flex:1 1 100%;border-radius:22px}.pad button,.pad .big{min-height:60px;min-width:0;flex:1;padding:0 8px;font-size:22px;border-radius:16px}
+  #folPad button{min-height:76px;min-width:0;font-size:30px}#flyPad{flex:1 1 0;flex-direction:row}}
 </style>
 
 <div id="load"><div class="glass"><h2>טוען את העיר</h2><div class="sub">187 חלקים מהמשחקים בשעון</div><div class="bar"><i id="lb"></i></div><div id="lt">מתחיל…</div></div></div>
@@ -95,7 +107,9 @@ async function start() {
   R.outputEncoding = THREE.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(58, 1, 0.006, 90); cam.rotation.order = 'YXZ';
-  const size = () => { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+  // ההסבר יושב מתחת לפס העליון (הכפתורים הגדולים יכולים לרדת לשתי שורות)
+  const placeHint = () => { const t = $('.top').getBoundingClientRect(); $('#hint').style.top = Math.round(t.bottom + 8) + 'px'; };
+  const size = () => { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); placeHint(); };
   addEventListener('resize', size); size();
 
   lt.textContent = 'קורא את רשימת החלקים…';
@@ -148,7 +162,7 @@ async function start() {
     if (d.name === 'cloud') { o.transparent = true; o.opacity = .88; o.depthWrite = false; o.roughness = 1; }
     return new THREE.MeshStandardMaterial(o);
   });
-  const box = new THREE.Box3(), roadMeshes = [];
+  const box = new THREE.Box3(), roadMeshes = [], cityMeshesAll = [];
   for (const r of m.meshes) {
     const g = new THREE.BufferGeometry(), q = new Uint16Array(buf, r.op, r.nv * 3), p = new Float32Array(r.nv * 3);
     for (let i = 0; i < r.nv * 3; i++) p[i] = r.pmin[i % 3] + q[i] / 65535 * r.psc[i % 3];
@@ -163,6 +177,7 @@ async function start() {
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, mats[r.mat]), cloud = m.materials[r.mat].name === 'cloud';
     mesh.castShadow = !cloud; mesh.receiveShadow = !cloud; scene.add(mesh);
+    if (!cloud) cityMeshesAll.push(mesh);
     if (!cloud) { g.computeBoundingBox(); box.union(g.boundingBox); }
     if (/^(asphalt|line)/.test(m.materials[r.mat].name)) roadMeshes.push(mesh);
   }
@@ -202,7 +217,7 @@ async function start() {
   const SPEEDS = [.09, .2, .42];
   const keys = {}, joy = { x: 0, y: 0 }, vert = { up: 0, dn: 0 };
   const HINT = {
-    orbit: touch ? '<b>גרירה</b> לסובב את העיר. <b>צביטה</b> להתקרב.' : '<b>גרירה</b> לסובב את העיר. <b>גלגלת</b> להתקרב.',
+    orbit: (touch ? '<b>גרירה</b> לסובב את העיר. <b>צביטה</b> להתקרב.' : '<b>גרירה</b> לסובב את העיר. <b>גלגלת</b> להתקרב.') + ' <b>נגיעה בדמות</b> - לעקוב אחריה.',
     fly: touch ? '<b>העיגול</b> לטוס. <b>גרירה</b> להסתכל. <b>למעלה / למטה</b> לגובה.' : '<b>W A S D</b> או החצים לטוס. <b>גרירה</b> להסתכל. <b>רווח / Shift</b> למעלה ולמטה.',
     ride: '<b>נוסעים</b> על הכביש של הלולאה. <b>גרירה</b> להסתכל לצדדים.',
     follow: ''
@@ -220,6 +235,7 @@ async function start() {
     $('#hint').innerHTML = md === 'follow' ? folHint() : HINT[md];
     $('#ridePad').hidden = md !== 'ride'; $('#flyPad').hidden = !(md === 'fly' && touch); $('#joy').hidden = !(md === 'fly' && touch);
     $('#folPad').hidden = md !== 'follow';
+    placeHint();
   };
   for (const k of MODES) $('#m-' + k).onclick = () => setMode(k);
   $('#rA').onclick = () => { st.road = 'A'; $('#rA').className = 'on'; $('#rB').className = ''; };
@@ -262,8 +278,40 @@ async function start() {
     else if (st.mode === 'follow') { st.fAz -= dx * k; st.fEl = Math.max(-.2, Math.min(1.2, st.fEl + dy * k)); }
     else { st.lookY += dx * k * .8; st.lookP = Math.max(-1, Math.min(.8, st.lookP + dy * k * .8)); st.lookT = 1.6; }
   });
-  const up = e => { ptrs.delete(e.pointerId); pinch = 0; };
+  // נגיעה קצרה (בלי גרירה) על דמות / רכב / משהו שעף = עוברים לעקוב אחריו
+  let tap = null;
+  cv.addEventListener('pointerdown', e => { tap = ptrs.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId } : null; });
+  cv.addEventListener('pointermove', e => { if (tap && tap.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 12) tap = null; });
+  const up = e => {
+    if (e.type === 'pointerup' && tap && tap.id === e.pointerId && performance.now() - tap.t < 600 && ptrs.size === 1) pickAt(e.clientX, e.clientY);
+    tap = null; ptrs.delete(e.pointerId); pinch = 0;
+  };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  const pv = new THREE.Vector3(), pray = new THREE.Raycaster(), cityMeshes = cityMeshesAll;
+  function pickAt(cx, cy) {
+    if (!life.length) return;
+    const rad = touch ? 48 : 32, list = [];
+    for (let i = 0; i < life.length; i++) {
+      const o = life[i];
+      pv.copy(o.obj.position); if (o.kind !== 'sky') pv.y += o.size * .5;
+      const dist = pv.distanceTo(cam.position);
+      pv.project(cam); if (pv.z > 1 || pv.z < -1) continue;
+      const sx = (pv.x + 1) / 2 * innerWidth, sy = (1 - pv.y) / 2 * innerHeight;
+      const px = o.size / Math.max(.01, dist) * innerHeight;           // בערך כמה פיקסלים הדמות על המסך
+      const d = Math.hypot(sx - cx, sy - cy);
+      if (d < Math.max(rad, px * .7)) list.push({ i, d, dist });
+    }
+    list.sort((a, b) => a.d - b.d);
+    for (const c of list.slice(0, 4)) {                                  // לא מאחורי בניין
+      const o = life[c.i]; pv.copy(o.obj.position); if (o.kind !== 'sky') pv.y += o.size * .5;
+      pray.set(cam.position, pv.clone().sub(cam.position).normalize()); pray.far = c.dist;
+      const h = pray.intersectObjects(cityMeshes, false)[0];
+      if (h && h.distance < c.dist - o.size * 1.5) continue;
+      st.fIdx = c.i; st.fAz = 0;
+      if (st.mode !== 'follow') setMode('follow'); else { st.fSnap = 1; $('#hint').innerHTML = folHint(); }
+      return;
+    }
+  }
   cv.addEventListener('wheel', e => {
     e.preventDefault(); st.idle = 0;
     if (st.mode === 'orbit') st.rad = Math.max(1.1, Math.min(14, st.rad * Math.exp(e.deltaY * .0012)));
@@ -298,6 +346,18 @@ async function start() {
     o.obj.position.copy(p);
     o.obj.rotation.set(-Math.asin(Math.max(-1, Math.min(1, d.y))), Math.atan2(d.x, d.z), o.bank * o.dir * -1, 'YXZ');
   };
+  // הולכים ברחובות: כל דמות בלולאה משלה, באזור אחר של העיר (walks.json, מחושב מראש מגובה הרחובות)
+  let walkRd = [], walkSlot = 0;
+  const walkPose = (o, dt) => {
+    const rd = o.walk; o.s += o.v * o.dir * dt;
+    const a = at(rd, o.s), b = at(rd, o.s + .02 * o.dir);
+    tmpA.subVectors(b.p, a.p).setY(0);
+    if (tmpA.lengthSq() > 1e-10) {
+      const y = Math.atan2(tmpA.x, tmpA.z); let d = y - o.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+      o.yaw += d * Math.min(1, dt * 8);
+    }
+    o.obj.position.copy(a.p); o.obj.rotation.set(0, o.yaw, 0);
+  };
   const UP0 = new THREE.Vector3(0, 1, 0);
   let roadSlot = 0;
   const addMover = (g, def, kind) => {
@@ -314,6 +374,9 @@ async function start() {
     if (kind === 'sky') {
       const i = life.filter(x => x.kind === 'sky').length;
       Object.assign(o, { rx: 2.4 + (i % 4) * .7, rz: 2 + ((i + 2) % 4) * .6, y0: 1.1 + (i % 3) * .45 + (name === 'דרקון' ? .4 : 0), amp: .18, ph: i * 1.7, th: i * .9, dir: i % 2 ? -1 : 1, bank: extra });
+    } else if (kind === 'walk' && walkRd.length) {
+      const k = walkSlot++, rd = walkRd[k % walkRd.length];
+      Object.assign(o, { walk: rd, s: (k * .37 % 1) * rd.len, dir: k % 2 ? -1 : 1, yaw: 0, v: size * v });
     } else {
       const k = roadSlot++, road = rdKeys[k % rdKeys.length], rd = roads[road];
       const dir = k % 3 === 1 ? -1 : 1;
@@ -325,7 +388,16 @@ async function start() {
     if (st.mode === 'follow') $('#hint').innerHTML = folHint();
   };
   const loadLife = async () => {
-    const jobs = [...CARS.map(d => [d, 'car']), ...WALKERS.map(d => [d, 'walk']), ...ANIMALS.map(d => [d, 'animal']), ...FLYERS.map(d => [d, 'sky'])];
+    try {
+      const W = await (await fetch('walks.json')).json();
+      walkRd = W.map(a => {
+        const pts = a.map(q => new THREE.Vector3(q[0], q[1], q[2])), L = [0];
+        for (let i = 1; i <= pts.length; i++) L.push(L[i - 1] + pts[i - 1].distanceTo(pts[i % pts.length]));
+        return { pts, L, len: L[pts.length], w: pts.map(() => 0) };
+      });
+    } catch (e) { console.warn('walks', e); }
+    // קודם האנשים (כל אחד במקום אחר בעיר), אחר כך החיות, המכוניות ומה שבשמיים
+    const jobs = [...WALKERS.map(d => [d, 'walk']), ...ANIMALS.map(d => [d, 'animal']), ...CARS.map(d => [d, 'car']), ...FLYERS.map(d => [d, 'sky'])];
     for (const [d, kind] of jobs) {
       try { addMover(await gl.loadAsync('life/' + d[0] + '.glb'), d, kind); } catch (e) { console.warn('life', d[0], e); }
     }
@@ -341,7 +413,12 @@ async function start() {
     o.obj.getWorldDirection(folDir); folDir.y = 0; if (folDir.lengthSq() < 1e-6) folDir.set(0, 0, 1); folDir.normalize();
     const back = (o.kind === 'sky' ? 2.6 : 2.4) * sz + (o.kind === 'sky' ? 0 : .012);
     const yaw = Math.atan2(folDir.x, folDir.z) + Math.PI + st.fAz;
-    folPos.set(Math.sin(yaw) * Math.cos(st.fEl), Math.sin(st.fEl), Math.cos(yaw) * Math.cos(st.fEl)).multiplyScalar(back).add(o.obj.position);
+    if (o.walk && Math.abs(st.fAz) < .02) {
+      // ברחוב צר: המצלמה הולכת על המסלול עצמו, מאחורי הדמות (המסלול עובר באמצע הרחוב - לא נכנסת לקיר)
+      const a = at(o.walk, o.s - o.dir * back * Math.cos(st.fEl));
+      folPos.copy(a.p); folPos.y = Math.max(a.p.y, o.obj.position.y) + back * Math.sin(st.fEl) + .25 * o.size;
+    } else folPos.set(Math.sin(yaw) * Math.cos(st.fEl), Math.sin(st.fEl), Math.cos(yaw) * Math.cos(st.fEl)).multiplyScalar(back).add(o.obj.position);
+    if (o.walk && Math.abs(st.fAz) >= .02 && !ptrs.size) st.fAz *= 1 - Math.min(1, dt * 1.5);   // אחרי סיבוב ביד - חוזרת לאט לאחור
     folLook.copy(o.obj.position); folLook.y += (o.kind === 'sky' ? 0 : .5) * o.size;
     if (st.fSnap) { cam.position.copy(folPos); st.fSnap = 0; } else cam.position.lerp(folPos, 1 - Math.exp(-dt * 5));
     cam.lookAt(folLook);
@@ -353,7 +430,7 @@ async function start() {
   R.setAnimationLoop(() => {
     const dt = Math.min(.05, clock.getDelta());
     for (const mx of mixers) mx.update(dt);
-    for (const o of life) (o.kind === 'sky' ? skyPose : roadPose)(o, dt);
+    for (const o of life) (o.kind === 'sky' ? skyPose : o.walk ? walkPose : roadPose)(o, dt);
     if (st.mode === 'follow') followCam(dt);
     else if (st.mode === 'orbit') {
       st.idle += dt; if (st.idle > 2.5) st.az += dt * .07;
