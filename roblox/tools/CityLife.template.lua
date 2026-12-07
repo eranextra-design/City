@@ -15,36 +15,62 @@ if not lifeModel then
 	return
 end
 
-local tagOf = {}     -- "c_ninja_F3" -> creature entry
+local tagOf = {}     -- "c_ninja_f3" (lower case) -> { creature, real tag }
+local expected = 0
 for _, c in ipairs(LIFE) do
-	for tag in pairs(c.offsets) do tagOf[tag] = c end
+	for tag in pairs(c.offsets) do
+		tagOf[string.lower(tag)] = { c = c, tag = tag }
+		expected += 1
+	end
 end
 
+-- the part's own name or one of its parents' names holds the tag, maybe with extra bits around it
 local function findTag(inst)
 	while inst and inst ~= lifeModel do
-		if tagOf[inst.Name] then return inst.Name end
-		-- in case Studio added something to the name, like "c_ninja_F1.001"
-		local m = string.match(inst.Name, "^(.-_F%d+)")
-		if m and tagOf[m] then return m end
+		local n = string.lower(inst.Name)
+		if tagOf[n] then return tagOf[n] end
+		for m in string.gmatch(n, "([%w_]+_f%d+)") do
+			if tagOf[m] then return tagOf[m] end
+			-- drop leading bits like "life_" until it matches
+			local rest = m
+			while string.find(rest, "_") do
+				rest = string.sub(rest, string.find(rest, "_") + 1)
+				if tagOf[rest] then return tagOf[rest] end
+			end
+		end
 		inst = inst.Parent
 	end
 	return nil
 end
 
+-- with streaming on, the parts arrive a little after the game starts: look again until all are here
+local seen = {}
 for _, c in ipairs(LIFE) do c.parts = {} end
-for _, d in ipairs(lifeModel:GetDescendants()) do
-	if d:IsA("BasePart") then
-		local tag = findTag(d)
-		local c = tag and tagOf[tag]
-		if c then
-			local f = tonumber(string.match(tag, "_F(%d+)"))
-			d.Anchored = true
-			d.CanCollide = false
-			d.CanTouch = false
-			d.CanQuery = false
-			table.insert(c.parts, { part = d, frame = f, offset = CFrame.new(c.offsets[tag]) })
+local function scan()
+	local n = 0
+	for _, d in ipairs(lifeModel:GetDescendants()) do
+		if d:IsA("BasePart") and not seen[d] then
+			local hit = findTag(d)
+			if hit then
+				seen[d] = true
+				local c = hit.c
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanTouch = false
+				d.CanQuery = false
+				table.insert(c.parts, { part = d, frame = tonumber(string.match(hit.tag, "_F(%d+)")), offset = CFrame.new(c.offsets[hit.tag]) })
+			end
 		end
 	end
+	for _ in pairs(seen) do n += 1 end
+	return n
+end
+local got = scan()
+local waited = 0
+while got < expected and waited < 15 do
+	task.wait(0.5)
+	waited += 0.5
+	got = scan()
 end
 
 local found = 0
@@ -54,6 +80,17 @@ for _, c in ipairs(LIFE) do
 	else
 		found += 1
 	end
+end
+if got < expected then
+	-- tell us what the parts are really called, so the names can be fixed
+	local names, count = {}, 0
+	for _, d in ipairs(lifeModel:GetDescendants()) do
+		if d:IsA("BasePart") then
+			count += 1
+			if #names < 6 then table.insert(names, d:GetFullName()) end
+		end
+	end
+	warn(string.format("CityLife: found %d of %d poses. Life has %d parts here. Examples: %s", got, expected, count, table.concat(names, " | ")))
 end
 
 -- ---------- paths ----------

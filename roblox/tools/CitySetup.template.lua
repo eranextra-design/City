@@ -9,7 +9,7 @@ local P = --PLACEMENT--
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
-local VERSION = "v3"
+local VERSION = "v4"
 local report = {}
 local function say(line) table.insert(report, line) end
 
@@ -98,6 +98,24 @@ for _, name in ipairs(NAMES) do
 		if #lost > 0 then line ..= ", unknown names: " .. table.concat(lost, " ", 1, math.min(#lost, 8)) end
 		say(line)
 	end
+end
+
+-- the moving things (step 2): the whole small city is sent to every player at once,
+-- so the people and cars are all there when the game starts
+workspace.StreamingEnabled = false
+local life = workspace:FindFirstChild("Life")
+if life then
+	local n, names = 0, {}
+	for _, d in ipairs(life:GetDescendants()) do
+		if d:IsA("BasePart") then
+			n += 1
+			d.Anchored = true
+			if #names < 4 then table.insert(names, d:GetFullName()) end
+		end
+	end
+	say(string.format("Life: %d parts (should be 104). Examples: %s", n, table.concat(names, " | ")))
+else
+	say("Life: not in Workspace (fine if you have not done step 2 yet)")
 end
 
 -- the sea: terrain water around the city, its surface where the web version has it
