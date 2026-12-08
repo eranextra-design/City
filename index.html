@@ -46,18 +46,21 @@ button[aria-pressed=true]{background:var(--ink);color:#fff}
 .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 #lt{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
 .pad .big{font-size:20px;min-height:52px}
-/* כפתורים גדולים: המצבים פי 3, הקודם / הבא פי 4, וגם הלחצנים של הנסיעה והטיסה */
-.seg button{min-height:132px;padding:0 36px;font-size:40px;font-weight:700;border-radius:24px}
-.seg{padding:6px;gap:6px;border-radius:30px}
-.pad{gap:10px;padding:8px;border-radius:30px}
-.pad button,.pad .big{min-height:132px;min-width:132px;padding:0 32px;font-size:40px;font-weight:700;border-radius:24px}
-#folPad button{min-height:176px;min-width:260px;padding:0 44px;font-size:56px}
-.row{gap:8px}
-@media(max-width:600px){h1{font-size:20px}.ttl{padding:8px 14px}.ttl .sub{display:none}
-  .seg{width:100%;display:grid;grid-template-columns:1fr 1fr;border-radius:22px}.seg button{padding:2px 8px;min-height:60px;font-size:22px;white-space:normal;line-height:1.1;border-radius:16px}
-  #hint{font-size:13px;left:max(16px,env(safe-area-inset-left,0px));max-width:none}#joy{width:116px;height:116px}#knob{left:30px;top:30px}
-  .bot{flex-wrap:wrap}.pad{flex:1 1 100%;border-radius:22px}.pad button,.pad .big{min-height:60px;min-width:0;flex:1;padding:0 8px;font-size:22px;border-radius:16px}
-  #folPad button{min-height:76px;min-width:0;font-size:30px}#flyPad{flex:1 1 0;flex-direction:row}}
+/* כפתורים בחצי גודל, המצבים והקודם / הבא בפינה השמאלית למעלה */
+.seg{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:max(16px,env(safe-area-inset-left,0px));padding:3px;gap:3px;border-radius:16px;z-index:2}
+.seg button{min-height:66px;padding:0 18px;font-size:20px;font-weight:700;border-radius:12px}
+.pad{gap:5px;padding:4px;border-radius:16px}
+.pad button,.pad .big{min-height:66px;min-width:66px;padding:0 16px;font-size:20px;font-weight:700;border-radius:12px}
+#folPad{position:fixed;top:calc(env(safe-area-inset-top,0px) + 96px);left:max(16px,env(safe-area-inset-left,0px));z-index:2}
+#folPad button{min-height:66px;min-width:110px;padding:0 18px;font-size:24px}
+.row{gap:4px}
+#hint{top:calc(env(safe-area-inset-top,0px) + 80px)}
+@media(max-width:600px){h1{font-size:16px}.ttl{padding:6px 10px}.ttl .sub{display:none}
+  .seg{display:flex;width:auto;padding:2px;gap:2px;border-radius:12px}.seg button{padding:0 8px;min-height:34px;font-size:13px;line-height:1.1;border-radius:9px}
+  #folPad{top:calc(env(safe-area-inset-top,0px) + 54px);flex:none;width:auto}
+  #hint{font-size:12px;top:calc(env(safe-area-inset-top,0px) + 100px);left:max(16px,env(safe-area-inset-left,0px));max-width:none}#joy{width:96px;height:96px}#knob{left:20px;top:20px}
+  .bot{flex-wrap:wrap}.pad{flex:1 1 100%;border-radius:12px}.pad button,.pad .big{min-height:34px;min-width:0;flex:1;padding:0 6px;font-size:13px;border-radius:9px}
+  #folPad button{min-height:38px;min-width:70px;font-size:15px}#flyPad{flex:1 1 0;flex-direction:row}}
 </style>
 
 <div id="load"><div class="glass"><h2>טוען את העיר</h2><div class="sub">187 חלקים מהמשחקים בשעון</div><div class="bar"><i id="lb"></i></div><div id="lt">מתחיל…</div></div></div>
@@ -323,7 +326,8 @@ async function start() {
   // [קובץ, שם, גובה/אורך, מהירות]; הדמויות פונות קדימה ל-+Z בקובץ
   const WALKERS = [['c_ninja', 'נינג\'ה', .045, 2.2], ['c_mage', 'קוסם', .045, .75], ['c_witch', 'מכשפה', .045, .75], ['c_bear', 'דוב', .05, .75],
     ['c_yeti', 'יטי', .055, .75], ['c_orc', 'אורק', .05, .75], ['c_stone', 'איש האבן', .05, .75], ['c_fireman', 'איש האש', .045, .75],
-    ['c_silver', 'הכסוף', .045, .75], ['c_firekid', 'ילד האש', .04, 2.2]];
+    ['c_silver', 'הכסוף', .045, .75], ['c_firekid', 'ילד האש', .04, 2.2],
+    ['c_pknight', 'האביר הסגול', .05, .75], ['c_pwizard', 'הקוסם הסגול', .05, .7]];
   const ANIMALS = [['a_panther', 'פנתר', .075, .14], ['a_olef', 'זאב', .07, .13], ['a_pig', 'חזיר בר', .06, .08],
     ['a_lion', 'אריה מיתולוגי', .085, .15], ['a_dino', 'דינוזאור האש', .075, .14], ['a_mantis', 'גמל־שלמה של אש', .06, .07],
     ['a_scorpion', 'עקרב אש', .07, .08], ['a_elephant', 'ממותה', .1, .1], ['a_rhino', 'קרנף אדמה', .09, .12],
@@ -333,7 +337,9 @@ async function start() {
   const FLYERS = [['plane', 'מטוס', .22, .55, .3], ['ship', 'ספינת כדורים', .22, .42, .25], ['speship', 'חללית ארוכה', .24, .62, .3], ['ship3d', 'חללית קרב', .2, .48, .25],
     ['a_eagle', 'נשר', .24, .3, .35], ['a_griffin', 'גריפין', .2, .26, .2], ['a_snik', 'דרקון', .3, .14, 0],
     ['a_bee', 'דבורת אש', .12, .28, .15], ['a_lizbird', 'ציפור הברק', .18, .32, .3],
-    ['a_wdragon', 'דרקון לבן', .3, .3, .3], ['a_shark', 'כריש מעופף', .15, .25, .1], ['a_kraken', 'קרקן', .25, .1, 0]];
+    ['a_wdragon', 'דרקון לבן', .3, .3, .3]];
+  // שוחים בים מסביב לעיר, חצי גוף במים
+  const SWIMMERS = [['a_shark', 'כריש', .3, .22], ['a_kraken', 'קרקן', .4, .12]];
   const life = [], mixers = [], gl = new GLTFLoader();
   const rdKeys = Object.keys(roads);
   const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpR = new THREE.Vector3();
@@ -351,6 +357,12 @@ async function start() {
     const p = P(o.th).clone(), d = P(o.th + .01 * o.dir).sub(p).normalize();
     o.obj.position.copy(p);
     o.obj.rotation.set(-Math.asin(Math.max(-1, Math.min(1, d.y))), Math.atan2(d.x, d.z), o.bank * o.dir * -1, 'YXZ');
+  };
+  const seaPose = (o, dt) => {
+    o.th += o.v * dt / o.rx * o.dir;
+    const P = th => tmpB.set(ctr.x + o.rx * Math.cos(th), o.y0, ctr.z + o.rz * Math.sin(th));
+    const p = P(o.th).clone(), d = P(o.th + .01 * o.dir).sub(p);
+    o.obj.position.copy(p); o.obj.rotation.set(0, Math.atan2(d.x, d.z), 0);
   };
   // הולכים ברחובות: כל דמות בלולאה משלה, באזור אחר של העיר (walks.json, מחושב מראש מגובה הרחובות)
   let walkRd = [], walkSlot = 0;
@@ -380,6 +392,10 @@ async function start() {
     if (kind === 'sky') {
       const i = life.filter(x => x.kind === 'sky').length;
       Object.assign(o, { rx: 2.4 + (i % 4) * .7, rz: 2 + ((i + 2) % 4) * .6, y0: 1.1 + (i % 3) * .45 + (name === 'דרקון' ? .4 : 0), amp: .18, ph: i * 1.7, th: i * .9, dir: i % 2 ? -1 : 1, bank: extra });
+    } else if (kind === 'sea') {
+      const i = life.filter(x => x.kind === 'sea').length, sz = box.getSize(new THREE.Vector3());
+      const bb = new THREE.Box3().setFromObject(obj);
+      Object.assign(o, { rx: sz.x * .71 + .4 + i * .5, rz: sz.z * .71 + .4 + i * .5, th: i * 2.5, dir: i % 2 ? -1 : 1, y0: -(bb.min.y + bb.max.y) / 2 });
     } else if (kind === 'walk' && walkRd.length) {
       const k = walkSlot++, rd = walkRd[k % walkRd.length];
       Object.assign(o, { walk: rd, s: (k * .37 % 1) * rd.len, dir: k % 2 ? -1 : 1, yaw: 0, v: size * v });
@@ -403,7 +419,7 @@ async function start() {
       });
     } catch (e) { console.warn('walks', e); }
     // קודם האנשים (כל אחד במקום אחר בעיר), אחר כך החיות, המכוניות ומה שבשמיים
-    const jobs = [...WALKERS.map(d => [d, 'walk']), ...ANIMALS.map(d => [d, 'animal']), ...CARS.map(d => [d, 'car']), ...FLYERS.map(d => [d, 'sky'])];
+    const jobs = [...WALKERS.map(d => [d, 'walk']), ...ANIMALS.map(d => [d, 'animal']), ...CARS.map(d => [d, 'car']), ...FLYERS.map(d => [d, 'sky']), ...SWIMMERS.map(d => [d, 'sea'])];
     for (const [d, kind] of jobs) {
       try { addMover(await gl.loadAsync('life/' + d[0] + '.glb'), d, kind); } catch (e) { console.warn('life', d[0], e); }
     }
@@ -436,7 +452,7 @@ async function start() {
   R.setAnimationLoop(() => {
     const dt = Math.min(.05, clock.getDelta());
     for (const mx of mixers) mx.update(dt);
-    for (const o of life) (o.kind === 'sky' ? skyPose : o.walk ? walkPose : roadPose)(o, dt);
+    for (const o of life) (o.kind === 'sky' ? skyPose : o.kind === 'sea' ? seaPose : o.walk ? walkPose : roadPose)(o, dt);
     if (st.mode === 'follow') followCam(dt);
     else if (st.mode === 'orbit') {
       st.idle += dt; if (st.idle > 2.5) st.az += dt * .07;
